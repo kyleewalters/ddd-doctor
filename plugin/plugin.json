@@ -1,0 +1,37 @@
+{
+  "name": "ddd-doctor",
+  "version": "0.2.0",
+  "description": "Domain Modeling Workbench — A first-class agentic experience for Domain-Driven Design conversations, modeling sessions, and long-term continuity.",
+  "author": "Kyle",
+  "tags": ["ddd", "domain-driven-design", "modeling", "facilitation", "context-mapping", "ddd-doctor"],
+  "commands": [
+    {
+      "name": "ddd",
+      "description": "Activate the Domain Modeling Workbench (DDD Doctor)"
+    },
+    {
+      "name": "ddd-doctor",
+      "description": "Alias for /ddd"
+    },
+    {
+      "name": "ddd-init",
+      "description": "Scaffold the full docs/ddd/ Shared Kernel in the current project"
+    },
+    {
+      "name": "ddd-status",
+      "description": "Show the current state of modeling work (decisions, open questions, progress)"
+    }
+  ],
+  "skills": [
+    {
+      "name": "ddd-doctor",
+      "path": "skills/ddd-doctor/SKILL.md"
+    }
+  ],
+  "agents": [
+    {
+      "name": "ddd-doctor",
+      "path": "agents/ddd-doctor.md"
+    }
+  ]
+}

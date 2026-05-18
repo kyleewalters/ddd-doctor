@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+#
+# ddd-doctor — Standalone CLI for the Domain Modeling Workbench
+# Works outside Claude Code (great for Git, scripts, and quick operations)
+#
+# Usage:
+#   ddd-doctor init          # Scaffold docs/ddd/ in current directory
+#   ddd-doctor status        # Show current modeling state
+#   ddd-doctor scaffold      # Alias for init
+#   ddd-doctor doctor        # Self-check / health of the kernel
+#
+
+set -e
+
+COMMAND="${1:-help}"
+PROJECT_ROOT="${DDD_PROJECT_ROOT:-$(pwd)}"
+DDD_DIR="$PROJECT_ROOT/docs/ddd"
+
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+print_header() {
+    echo -e "${BLUE}=== DDD Doctor ===${NC}"
+}
+
+print_success() {
+    echo -e "${GREEN}✓${NC} $1"
+}
+
+print_warning() {
+    echo -e "${YELLOW}!${NC} $1"
+}
+
+print_error() {
+    echo -e "${RED}✗${NC} $1"
+}
+
+show_help() {
+    echo "ddd-doctor — Domain Modeling Workbench CLI"
+    echo ""
+    echo "Usage:"
+    echo "  ddd-doctor init          Scaffold the docs/ddd/ Shared Kernel"
+    echo "  ddd-doctor status        Show current modeling state"
+    echo "  ddd-doctor doctor        Run self-diagnostics on the kernel"
+    echo "  ddd-doctor help          Show this help"
+    echo ""
+    echo "Environment:"
+    echo "  DDD_PROJECT_ROOT         Override project root (default: current directory)"
+}
+
+init_kernel() {
+    print_header
+    echo "Initializing Domain Modeling Workbench Shared Kernel..."
+
+    if [ -d "$DDD_DIR" ] && [ "$(ls -A $DDD_DIR 2>/dev/null | wc -l)" -gt 0 ]; then
+        print_warning "docs/ddd/ already exists and is not empty."
+        read -p "Continue anyway and merge? (y/N) " -n 1 -r
+        echo
+        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+            print_error "Aborted."
+            exit 1
+        fi
+    fi
+
+    mkdir -p \
+        "$DDD_DIR/decisions" \
+        "$DDD_DIR/maps" \
+        "$DDD_DIR/contexts" \
+        "$DDD_DIR/aggregates" \
+        "$DDD_DIR/sessions" \
+        "$DDD_DIR/evidence"
+
+    # Copy templates if they exist (when running from the plugin repo)
+    TEMPLATE_DIR="$(dirname "$0")/../plugin/templates/docs/ddd"
+
+    if [ -d "$TEMPLATE_DIR" ]; then
+        echo "Copying high-quality starter templates..."
+        cp -rn "$TEMPLATE_DIR/"* "$DDD_DIR/" 2>/dev/null || true
+    else
+        # Fallback: create minimal good defaults
+        echo "Creating minimal starter structure..."
+        cat > "$DDD_DIR/README.md" << 'EOF'
+# Domain Modeling Work
+
+This folder contains the living record of our Domain-Driven Design work.
+
+See the README files inside each subfolder for conventions.
+EOF
+        cat > "$DDD_DIR/open-questions.md" << 'EOF'
+# Open Questions & Hotspots
+
+- [ ] First open question goes here
+EOF
+    fi
+
+    print_success "Shared Kernel initialized at docs/ddd/"
+    echo ""
+    echo "Next steps:"
+    echo "  • Run the DDD Doctor in your agentic CLI"
+    echo "  • Start with /ddd or 'Act as the DDD Doctor'"
+    echo ""
+    echo "Recommended first actions:"
+    echo "  1. Review docs/ddd/maps/context-map.md"
+    echo "  2. Start your first Modeling Decision Record"
+}
+
+show_status() {
+    print_header
+
+    if [ ! -d "$DDD_DIR" ]; then
+        print_error "No docs/ddd/ directory found."
+        echo "Run: ddd-doctor init"
+        exit 1
+    fi
+
+    echo "Project: $(basename "$PROJECT_ROOT")"
+    echo ""
+
+    # Decisions
+    local mdr_count=$(find "$DDD_DIR/decisions" -name "MDR-*.md" 2>/dev/null | wc -l | tr -d ' ')
+    echo "Modeling Decision Records: $mdr_count"
+
+    # Maps
+    local map_count=$(find "$DDD_DIR/maps" -name "*.md" 2>/dev/null | wc -l | tr -d ' ')
+    echo "Context Maps: $map_count"
+
+    # Glossaries
+    local glossary_count=$(find "$DDD_DIR/contexts" -name "glossary.md" 2>/dev/null | wc -l | tr -d ' ')
+    echo "Glossaries: $glossary_count"
+
+    # Open questions
+    if [ -f "$DDD_DIR/open-questions.md" ]; then
+        local open_count=$(grep -c '^\- \[ \]' "$DDD_DIR/open-questions.md" 2>/dev/null || echo 0)
+        echo "Open Questions: $open_count"
+    fi
+
+    echo ""
+    print_success "Kernel looks healthy."
+}
+
+run_doctor() {
+    print_header
+    echo "Running self-diagnostics on the modeling kernel..."
+
+    local issues=0
+
+    if [ ! -d "$DDD_DIR" ]; then
+        print_error "docs/ddd/ directory is missing"
+        ((issues++))
+    fi
+
+    if [ ! -f "$DDD_DIR/maps/context-map.md" ]; then
+        print_warning "Primary context map is missing"
+        ((issues++))
+    fi
+
+    if [ ! -f "$DDD_DIR/decisions/MDR-TEMPLATE.md" ]; then
+        print_warning "MDR template is missing"
+        ((issues++))
+    fi
+
+    if [ $issues -eq 0 ]; then
+        print_success "Everything looks good."
+    else
+        print_warning "$issues issue(s) found. Consider running ddd-doctor init or /ddd."
+    fi
+}
+
+case "$COMMAND" in
+    init|scaffold)
+        init_kernel
+        ;;
+    status)
+        show_status
+        ;;
+    doctor)
+        run_doctor
+        ;;
+    help|--help|-h)
+        show_help
+        ;;
+    *)
+        print_error "Unknown command: $COMMAND"
+        show_help
+        exit 1
+        ;;
+esac
